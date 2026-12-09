@@ -1,8 +1,8 @@
-use crate::grammar::{Glc, Letter, Production, Symbol, Variable};
+use crate::grammar::{Glc, Letter, ProductionWithLambda, Symbol, Variable};
 use anyhow::{Context, bail};
 use std::{collections::HashMap, fs, str::Lines};
 
-pub fn parse_glc(path: String) -> Result<Glc, anyhow::Error> {
+pub fn parse_glc(path: String) -> Result<Glc<ProductionWithLambda>, anyhow::Error> {
     let glc = fs::read_to_string(path)?;
     let mut lines = glc.lines();
 
@@ -186,8 +186,8 @@ pub fn parse_rules(
     mut lines: Lines<'_>,
     variables: &[Variable],
     alphabeth: &[Letter],
-) -> Result<HashMap<Variable, Vec<Production>>, anyhow::Error> {
-    let mut rules: HashMap<Variable, Vec<Production>> = HashMap::new();
+) -> Result<HashMap<Variable, Vec<ProductionWithLambda>>, anyhow::Error> {
+    let mut rules: HashMap<Variable, Vec<ProductionWithLambda>> = HashMap::new();
 
     let header = lines.next().unwrap();
     assert_eq!(header, "Regras: {");
@@ -217,7 +217,7 @@ pub fn parse_productions(
     s: &str,
     variables: &[Variable],
     alphabeth: &[Letter],
-) -> Result<Vec<Production>, anyhow::Error> {
+) -> Result<Vec<ProductionWithLambda>, anyhow::Error> {
     let s = s.trim();
     let parts = s.split("|");
 
@@ -237,9 +237,9 @@ fn parse_production(
     s: &str,
     variables: &[Variable],
     alphabeth: &[Letter],
-) -> Result<Production, anyhow::Error> {
+) -> Result<ProductionWithLambda, anyhow::Error> {
     if s == "lambda" {
-        return Ok(Production::Lambda);
+        return Ok(ProductionWithLambda::Lambda);
     }
 
     let mut productions = Vec::new();
@@ -262,5 +262,5 @@ fn parse_production(
         }
     }
 
-    Ok(Production::Production(productions))
+    Ok(ProductionWithLambda::Production(productions))
 }

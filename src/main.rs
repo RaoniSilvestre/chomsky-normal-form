@@ -7,15 +7,9 @@ fn main() -> Result<(), anyhow::Error> {
     let entrada = args().nth(1).expect(ERR_MSG);
     let _saida = args().nth(2).expect(ERR_MSG);
 
-    let mut glc = parse_glc(entrada)?;
+    let glc = parse_glc(entrada)?;
 
-    println!("{}", glc);
-
-    println!("==================");
-
-    simplify(&mut glc);
-
-    println!("{}", glc);
+    simplify(glc);
 
     Ok(())
 }

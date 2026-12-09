@@ -1,5 +1,8 @@
 use anyhow::bail;
-use std::{collections::HashMap, fmt};
+use std::{
+    collections::HashMap,
+    fmt::{self, Debug},
+};
 
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy, PartialOrd, Ord)]
 pub struct Variable {
@@ -18,16 +21,18 @@ pub enum Symbol {
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Production {
+pub enum ProductionWithLambda {
     Production(Vec<Symbol>),
     Lambda,
 }
 
-pub struct Glc {
+pub type Production = Vec<Symbol>;
+
+pub struct Glc<T> {
     pub initial: Variable,
     pub variables: Vec<Variable>,
     pub alphabeth: Vec<Letter>,
-    pub rules: HashMap<Variable, Vec<Production>>,
+    pub rules: HashMap<Variable, Vec<T>>,
 }
 
 impl TryFrom<&str> for Variable {
@@ -86,40 +91,11 @@ impl TryFrom<char> for Symbol {
     }
 }
 
-impl fmt::Display for Glc {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Variáveis: [")?;
-        for (i, v) in self.variables.iter().enumerate() {
-            if i > 0 {
-                write!(f, ", ")?;
-            }
-            write!(f, "{v}")?;
-        }
-        writeln!(f, "]")?;
-
-        write!(f, "Alfabeto:  [")?;
-        for (i, a) in self.alphabeth.iter().enumerate() {
-            if i > 0 {
-                write!(f, ", ")?;
-            }
-            write!(f, "{a}")?;
-        }
-        writeln!(f, "]")?;
-        writeln!(f, "Inicial:   {}", self.initial)?;
-        writeln!(f, "Regras: {{")?;
-        for (var, prods) in &self.rules {
-            let rhs: Vec<String> = prods.iter().map(|p| p.to_string()).collect();
-            writeln!(f, "  {var} -> {}", rhs.join(" | "))?;
-        }
-        write!(f, "}}")
-    }
-}
-
-impl fmt::Display for Production {
+impl fmt::Display for ProductionWithLambda {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Production::Lambda => write!(f, "lambda"),
-            Production::Production(symbols) => {
+            ProductionWithLambda::Lambda => write!(f, "lambda"),
+            ProductionWithLambda::Production(symbols) => {
                 for symbol in symbols {
                     write!(f, "{symbol}")?;
                 }
@@ -147,5 +123,97 @@ impl fmt::Display for Letter {
 impl fmt::Display for Variable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.c)
+    }
+}
+
+pub trait DisplayProd {
+    fn fmt_prod(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
+}
+
+impl DisplayProd for Production {
+    fn fmt_prod(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for symbol in self {
+            write!(f, "{symbol}")?;
+        }
+        Ok(())
+    }
+}
+
+impl DisplayProd for ProductionWithLambda {
+    fn fmt_prod(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ProductionWithLambda::Lambda => write!(f, "lambda"),
+            ProductionWithLambda::Production(p) => p.fmt_prod(f),
+        }
+    }
+}
+
+impl<T: DisplayProd> fmt::Display for Glc<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Variáveis: [")?;
+        for (i, v) in self.variables.iter().enumerate() {
+            if i > 0 {
+                write!(f, " ")?;
+            }
+            write!(f, "{v}")?;
+        }
+        writeln!(f, "]")?;
+
+        write!(f, "Alfabeto:  [")?;
+        for (i, a) in self.alphabeth.iter().enumerate() {
+            if i > 0 {
+                write!(f, " ")?;
+            }
+            write!(f, "{a}")?;
+        }
+        writeln!(f, "]")?;
+
+        writeln!(f, "Inicial:   {}", self.initial)?;
+        writeln!(f, "Regras: {{")?;
+
+        for (var, prods) in &self.rules {
+            write!(f, "  {var} -> ")?;
+            for (i, prod) in prods.iter().enumerate() {
+                if i > 0 {
+                    write!(f, " | ")?;
+                }
+                prod.fmt_prod(f)?;
+            }
+            writeln!(f)?;
+        }
+
+        write!(f, "}}")
+    }
+}
+
+impl TryFrom<Glc<ProductionWithLambda>> for Glc<Production> {
+    type Error = anyhow::Error;
+
+    fn try_from(value: Glc<ProductionWithLambda>) -> Result<Self, Self::Error> {
+        let rules: HashMap<Variable, Vec<Production>> = value
+            .rules
+            .into_iter()
+            .map(|(k, v)| {
+                let productions: Vec<Production> = v
+                    .into_iter()
+                    .map(|pil| {
+                        if let ProductionWithLambda::Production(p) = pil {
+                            Ok(p)
+                        } else {
+                            bail!("Tried to parse a production with lambda to a production, with lambdas among the productions")
+                        }
+                    })
+                    .collect::<Result<_, _>>()?;
+
+                Ok((k, productions))
+            })
+            .collect::<Result<_, anyhow::Error>>()?;
+
+        Ok(Glc {
+            rules,
+            variables: value.variables,
+            alphabeth: value.alphabeth,
+            initial: value.initial,
+        })
     }
 }
