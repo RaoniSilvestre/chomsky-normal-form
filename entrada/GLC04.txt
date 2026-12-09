@@ -1,0 +1,8 @@
+Var = {S, D, E}
+Alf = {x, y}
+inicial: S
+Regras: {
+S -> xDy | yEy
+D -> E | x
+E -> lambda
+}
