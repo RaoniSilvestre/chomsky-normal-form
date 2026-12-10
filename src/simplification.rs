@@ -4,22 +4,9 @@ use std::collections::{HashMap, HashSet};
 // ============== Simplification ==============
 
 pub fn simplify(glc: Glc<ProductionWithLambda>) -> Glc<Production> {
-    println!("{glc}");
-    println!("==================");
-
     let glc = eliminate_lambda_productions(glc).unwrap();
-    println!("{glc}");
-    println!("==================");
-
     let glc = eliminate_unit_derivations(glc);
-    println!("{glc}");
-    println!("==================");
-
-    let glc = remove_useless_productions(glc);
-    println!("{glc}");
-    println!("==================");
-
-    glc
+    remove_useless_productions(glc)
 }
 
 // ============== Lambda elimination ==============
