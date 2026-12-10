@@ -192,6 +192,8 @@ fn generator_variables(glc: &Glc<Production>) -> HashSet<&Variable> {
     let mut prev_size = 1;
     let mut curr = 0;
 
+    geradoras.insert(&glc.initial);
+
     while prev_size != curr {
         prev_size = curr;
         for (var, prods) in glc.rules.iter() {

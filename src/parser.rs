@@ -11,11 +11,14 @@ pub fn parse_glc(path: String) -> Result<Glc<ProductionWithLambda>, anyhow::Erro
     let initial = parse_initial(&variables, lines.next().unwrap())?;
     let rules = parse_rules(lines, &variables, &alphabeth)?;
 
+    let generates_lambda = rules[&initial].contains(&ProductionWithLambda::Lambda);
+
     Ok(Glc {
         rules,
         initial,
         variables,
         alphabeth,
+        generates_lambda,
     })
 }
 
@@ -23,7 +26,7 @@ pub fn parse_glc(path: String) -> Result<Glc<ProductionWithLambda>, anyhow::Erro
 //
 // Var = {S, A, B}
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 enum VariableState {
     Inicial,
     Vars,
