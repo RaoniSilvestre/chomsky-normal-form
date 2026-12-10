@@ -1,0 +1,17 @@
+Var = {S, A, B, C, D, E, F, G, H, U, V, W}
+Alf = {a, b, c, d, e, z}
+inicial: S
+Regras: {
+S -> AAAAAAAAAAAABC | D | aSb | EF
+A -> BC | aAa | lambda
+B -> CD | bB | lambda
+C -> D | cCc | lambda
+D -> E | dD | d
+E -> F | eEe | z
+F -> D | aBcDe
+G -> HU | aG
+H -> G | b
+U -> Ua | bU
+V -> aW | c
+W -> Vd | lambda
+}
