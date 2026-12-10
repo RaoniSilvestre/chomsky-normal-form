@@ -36,6 +36,8 @@ pub fn chomsky(mut glc: Glc<Production>) -> Glc<Production> {
     remove_duplicate_variables(&mut new_rules, &mut glc.initial);
 
     glc.rules = new_rules;
+    glc.variables = glc.rules.keys().cloned().collect();
+    glc.variables.sort();
 
     glc
 }
