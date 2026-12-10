@@ -1,4 +1,4 @@
-use anyhow::bail;
+use anyhow::{Context, bail};
 use std::{collections::HashMap, fmt};
 
 #[derive(PartialEq, Eq, Hash, Clone, Copy, PartialOrd, Ord)]
@@ -43,17 +43,25 @@ impl TryFrom<&str> for Variable {
     type Error = anyhow::Error;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let value = value.trim();
+        let mut chars = value.trim().chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) => Variable::try_from(c),
+            (Some(c), Some('_')) => {
+                let rest = chars.as_str();
+                if rest.is_empty() {
+                    bail!("Index of variable not found in '{value}'");
+                }
 
-        if value.len() > 1 {
-            bail!("Should be one character only");
+                let i: usize = rest
+                    .parse()
+                    .with_context(|| format!("Invalid variable index in '{value}'"))?;
+
+                let mut v = Variable::try_from(c)?;
+                v.i = i;
+                Ok(v)
+            }
+            _ => bail!("Variable should have only one character. {value}"),
         }
-
-        let Some(c) = value.chars().next() else {
-            bail!("Should have at least one character")
-        };
-
-        Variable::try_from(c)
     }
 }
 

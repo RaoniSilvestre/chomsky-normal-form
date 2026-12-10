@@ -39,11 +39,14 @@ pub fn parse_variables(value: &str) -> Result<Vec<Variable>, anyhow::Error> {
 
     let tokens = value
         .split_whitespace()
+        .flat_map(|s| s.split_inclusive(&['=', '{', '}', ',']))
         .flat_map(|s| {
-            if s == "Var" {
-                s.split("\0")
+            // Se o delimitador ficou colado no fim (ex: "X_12,"), separa em ["X_12", ","]
+            if let Some(prefix) = s.strip_suffix(['=', '{', '}', ',']) {
+                let delim = &s[prefix.len()..];
+                [prefix, delim].into_iter()
             } else {
-                s.split("")
+                [s, ""].into_iter()
             }
         })
         .filter(|s| !s.is_empty());
@@ -56,32 +59,26 @@ pub fn parse_variables(value: &str) -> Result<Vec<Variable>, anyhow::Error> {
             (VariableState::Vars, "=") => VariableState::Eq,
             (VariableState::Eq, "{") => VariableState::OpenBracket,
             (VariableState::OpenBracket, s) => {
-                push_variable(&mut variables, s)?;
+                let variable = s.try_into()?;
+
+                variables.push(variable);
 
                 VariableState::Variable
             }
             (VariableState::Variable, ",") => VariableState::Comma,
             (VariableState::Comma, s) => {
-                push_variable(&mut variables, s)?;
+                let variable = s.try_into()?;
+
+                variables.push(variable);
 
                 VariableState::Variable
             }
             (VariableState::Variable, "}") => VariableState::CloseBracket,
-            _ => bail!("Invalid token ordering"),
+            _ => bail!("Invalid token ordering: {state:?}, {token}"),
         }
     }
 
     Ok(variables)
-}
-
-fn push_variable(variables: &mut Vec<Variable>, s: &str) -> Result<(), anyhow::Error> {
-    let mut chars = s.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) => variables.push(Variable::try_from(c)?),
-        _ => bail!("Variable should have only one character"),
-    }
-
-    Ok(())
 }
 
 // ============== Alphabeth parsing ==============
@@ -243,22 +240,39 @@ fn parse_production(
     }
 
     let mut productions = Vec::new();
+    let mut chars = s.char_indices().peekable();
 
-    for c in s.chars() {
+    while let Some((start, c)) = chars.next() {
         if c.is_uppercase() {
-            if variables.contains(&Variable::try_from(c)?) {
-                productions.push(Symbol::try_from(c)?);
-            } else {
-                bail!("Variable do not exist but was used in a production.")
+            let mut end = start + c.len_utf8();
+
+            if let Some(&(_, '_')) = chars.peek() {
+                chars.next();
+                end += '_'.len_utf8();
+
+                while let Some(&(idx, d)) = chars.peek() {
+                    if d.is_ascii_digit() {
+                        end = idx + d.len_utf8();
+                        chars.next();
+                    } else {
+                        break;
+                    }
+                }
             }
 
-            continue;
-        }
+            let var = Variable::try_from(&s[start..end])?;
 
-        if alphabeth.contains(&Letter::try_from(c)?) {
-            productions.push(Symbol::try_from(c)?);
+            if !variables.contains(&var) {
+                bail!("Variable '{var}' does not exist in variables list.");
+            }
+
+            productions.push(Symbol::Var(var));
         } else {
-            bail!("Terminal {c} do not exist in alphabeth but was used in a production.")
+            let letter = Letter::try_from(c)?;
+            if !alphabeth.contains(&letter) {
+                bail!("Terminal '{c}' does not exist in alphabeth.");
+            }
+            productions.push(Symbol::Letter(letter));
         }
     }
 
