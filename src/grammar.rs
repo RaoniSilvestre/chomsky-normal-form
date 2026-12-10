@@ -1,26 +1,24 @@
 use anyhow::bail;
-use std::{
-    collections::HashMap,
-    fmt::{self, Debug},
-};
+use std::{collections::HashMap, fmt};
 
-#[derive(Debug, PartialEq, Eq, Hash, Clone, Copy, PartialOrd, Ord)]
+#[derive(PartialEq, Eq, Hash, Clone, Copy, PartialOrd, Ord)]
 pub struct Variable {
     c: char,
+    i: usize,
 }
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, PartialOrd, Ord)]
+#[derive(PartialEq, Eq, Clone, Copy, Hash, PartialOrd, Ord)]
 pub struct Letter {
     c: char,
 }
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, PartialOrd, Ord)]
+#[derive(PartialEq, Eq, Clone, Copy, Hash, PartialOrd, Ord)]
 pub enum Symbol {
     Var(Variable),
     Letter(Letter),
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub enum ProductionWithLambda {
     Production(Vec<Symbol>),
     Lambda,
@@ -33,6 +31,12 @@ pub struct Glc<T> {
     pub variables: Vec<Variable>,
     pub alphabeth: Vec<Letter>,
     pub rules: HashMap<Variable, Vec<T>>,
+}
+
+impl Variable {
+    pub fn new(c: char, i: usize) -> Self {
+        Self { c, i }
+    }
 }
 
 impl TryFrom<&str> for Variable {
@@ -61,7 +65,7 @@ impl TryFrom<char> for Variable {
             bail!("Char {value} is not lowercase.")
         }
 
-        Ok(Variable { c: value })
+        Ok(Variable { c: value, i: 0 })
     }
 }
 
@@ -122,7 +126,11 @@ impl fmt::Display for Letter {
 
 impl fmt::Display for Variable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.c)
+        if self.i == 0 {
+            write!(f, "{}", self.c)
+        } else {
+            write!(f, "{}_{}", self.c, self.i)
+        }
     }
 }
 
@@ -133,7 +141,7 @@ pub trait DisplayProd {
 impl DisplayProd for Production {
     fn fmt_prod(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for symbol in self {
-            write!(f, "{symbol}")?;
+            write!(f, "{symbol} ")?;
         }
         Ok(())
     }
@@ -215,5 +223,43 @@ impl TryFrom<Glc<ProductionWithLambda>> for Glc<Production> {
             alphabeth: value.alphabeth,
             initial: value.initial,
         })
+    }
+}
+
+impl From<Letter> for Variable {
+    fn from(value: Letter) -> Self {
+        Variable {
+            c: value.c.to_ascii_uppercase(),
+            i: 0,
+        }
+    }
+}
+
+impl From<Variable> for Letter {
+    fn from(value: Variable) -> Self {
+        Letter {
+            c: value.c.to_ascii_lowercase(),
+        }
+    }
+}
+
+impl fmt::Debug for Variable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}_{}", self.c, self.i) // ou "{}{}" se preferir x1 em vez de x_1
+    }
+}
+
+impl fmt::Debug for Letter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.c) // ou "'{}'" para diferenciar visualmente de variáveis
+    }
+}
+
+impl fmt::Debug for Symbol {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Symbol::Var(v) => write!(f, "{v:?}"),
+            Symbol::Letter(l) => write!(f, "{l:?}"),
+        }
     }
 }
