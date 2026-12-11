@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 pub fn simplify(glc: Glc<ProductionWithLambda>) -> Glc<Production> {
     log!("Entrada", &glc);
 
-    let glc = eliminate_lambda_productions(glc).unwrap();
+    let glc = eliminate_lambda_productions(glc);
     log!("Após eliminação de produções vazias", &glc);
 
     let glc = eliminate_unit_derivations(glc);
@@ -18,22 +18,61 @@ pub fn simplify(glc: Glc<ProductionWithLambda>) -> Glc<Production> {
     let glc = remove_useless_productions(glc);
     log!("Após remoção de símbolos inúteis", &glc);
 
+    let glc = normalize(glc);
+    log!("Após normalização", &glc);
+
+    glc
+}
+
+// ============== Normalization ==============
+//
+// Ordena e remove produções duplicadas de cada regra.
+fn normalize(mut glc: Glc<Production>) -> Glc<Production> {
+    for productions in glc.rules.values_mut() {
+        productions.sort();
+        productions.dedup();
+    }
+
     glc
 }
 
 // ============== Lambda elimination ==============
 
-fn eliminate_lambda_productions(
-    mut glc: Glc<ProductionWithLambda>,
-) -> Result<Glc<Production>, anyhow::Error> {
-    let lambda_variables = lambda_variables(&glc);
+fn eliminate_lambda_productions(mut glc: Glc<ProductionWithLambda>) -> Glc<Production> {
+    let mut nullable = nullable_variables(&glc);
+    let generates_lambda = nullable.contains(&glc.initial);
+    let initial_on_rhs = glc
+        .rules
+        .values()
+        .flatten()
+        .any(|production| match production {
+            ProductionWithLambda::Production(symbols) => {
+                symbols.contains(&Symbol::Var(glc.initial))
+            }
+            ProductionWithLambda::Lambda => false,
+        });
 
-    for lambda_variable in lambda_variables {
+    if generates_lambda && initial_on_rhs {
+        let new_initial = fresh_initial(&glc);
+
+        glc.variables.push(new_initial);
+        glc.rules.insert(
+            new_initial,
+            vec![
+                ProductionWithLambda::Production(vec![Symbol::Var(glc.initial)]),
+                ProductionWithLambda::Lambda,
+            ],
+        );
+        glc.initial = new_initial;
+        nullable.insert(new_initial);
+    }
+
+    for variable in nullable {
         for productions in glc.rules.values_mut() {
             *productions = productions
                 .iter()
                 .filter(|&prod| *prod != ProductionWithLambda::Lambda)
-                .flat_map(|p| generate_variants(p, lambda_variable))
+                .flat_map(|p| generate_variants(p, variable))
                 .collect();
 
             productions.sort();
@@ -41,21 +80,78 @@ fn eliminate_lambda_productions(
         }
     }
 
-    let glc: Glc<Production> = glc.try_into()?;
+    let rules = glc
+        .rules
+        .into_iter()
+        .map(|(variable, productions)| {
+            let productions = productions
+                .into_iter()
+                .filter_map(|production| match production {
+                    ProductionWithLambda::Production(symbols) => Some(symbols),
+                    ProductionWithLambda::Lambda => None,
+                })
+                .collect();
 
-    Ok(glc)
+            (variable, productions)
+        })
+        .collect();
+
+    Glc {
+        initial: glc.initial,
+        variables: glc.variables,
+        alphabeth: glc.alphabeth,
+        rules,
+        generates_lambda,
+    }
 }
 
-fn lambda_variables(glc: &Glc<ProductionWithLambda>) -> HashSet<Variable> {
+fn nullable_variables(glc: &Glc<ProductionWithLambda>) -> HashSet<Variable> {
     let mut nullable = HashSet::new();
 
-    for (&var, prods) in &glc.rules {
-        if prods.contains(&ProductionWithLambda::Lambda) {
-            nullable.insert(var);
+    loop {
+        let mut changed = false;
+
+        for (&variable, productions) in &glc.rules {
+            if nullable.contains(&variable) {
+                continue;
+            }
+
+            let is_nullable = productions.iter().any(|production| match production {
+                ProductionWithLambda::Lambda => true,
+                ProductionWithLambda::Production(symbols) => {
+                    symbols.iter().all(|symbol| match symbol {
+                        Symbol::Var(v) => nullable.contains(v),
+                        Symbol::Letter(_) => false,
+                    })
+                }
+            });
+
+            if is_nullable {
+                nullable.insert(variable);
+                changed = true;
+            }
+        }
+
+        if !changed {
+            break;
         }
     }
 
     nullable
+}
+
+fn fresh_initial(glc: &Glc<ProductionWithLambda>) -> Variable {
+    let mut index = 1;
+
+    loop {
+        let candidate = Variable::new('S', index);
+
+        if !glc.variables.contains(&candidate) && !glc.rules.contains_key(&candidate) {
+            return candidate;
+        }
+
+        index += 1;
+    }
 }
 
 fn generate_variants(
@@ -186,28 +282,35 @@ fn dfs(
 
 // ============== Remove useless productions ==============
 
-fn generator_variables(glc: &Glc<Production>) -> HashSet<&Variable> {
+fn generator_variables(glc: &Glc<Production>) -> HashSet<Variable> {
     let mut geradoras = HashSet::new();
-    let mut prev_size = 1;
-    let mut curr = 0;
 
-    geradoras.insert(&glc.initial);
+    if glc.generates_lambda {
+        geradoras.insert(glc.initial);
+    }
 
-    while prev_size != curr {
-        prev_size = curr;
-        for (var, prods) in glc.rules.iter() {
-            for symbols in prods {
-                let all_gen = symbols.iter().all(|s| match s {
+    loop {
+        let mut changed = false;
+
+        for (&variable, productions) in &glc.rules {
+            if geradoras.contains(&variable) {
+                continue;
+            }
+
+            if productions.iter().any(|symbols| {
+                symbols.iter().all(|symbol| match symbol {
                     Symbol::Letter(_) => true,
                     Symbol::Var(v) => geradoras.contains(v),
-                });
-
-                if all_gen {
-                    geradoras.insert(var);
-                }
+                })
+            }) {
+                geradoras.insert(variable);
+                changed = true;
             }
         }
-        curr = geradoras.len();
+
+        if !changed {
+            break;
+        }
     }
 
     geradoras
@@ -216,8 +319,13 @@ fn generator_variables(glc: &Glc<Production>) -> HashSet<&Variable> {
 fn remove_useless_productions(mut glc: Glc<Production>) -> Glc<Production> {
     let geradoras = generator_variables(&glc);
 
+    if !geradoras.contains(&glc.initial) {
+        glc.rules.clear();
+
+        return glc;
+    }
+
     let mut rules = HashMap::new();
-    let mut variables = Vec::new();
     for gerador in glc.variables.iter() {
         if geradoras.contains(gerador) {
             let valid_prods = glc.rules[gerador]
@@ -232,12 +340,10 @@ fn remove_useless_productions(mut glc: Glc<Production>) -> Glc<Production> {
                 .collect();
 
             rules.insert(*gerador, valid_prods);
-            variables.push(*gerador);
         }
     }
 
     glc.rules = rules;
-    glc.variables = variables;
 
     let mut adj: HashMap<Variable, Vec<Variable>> = HashMap::new();
 
@@ -261,6 +367,10 @@ fn remove_useless_productions(mut glc: Glc<Production>) -> Glc<Production> {
     }
 
     glc.rules = rules;
+
+    let mut variables: Vec<Variable> = glc.rules.keys().copied().collect();
+    variables.sort();
+    glc.variables = variables;
 
     glc
 }

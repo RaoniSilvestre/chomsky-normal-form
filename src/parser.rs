@@ -11,7 +11,9 @@ pub fn parse_glc(path: String) -> Result<Glc<ProductionWithLambda>, anyhow::Erro
     let initial = parse_initial(&variables, lines.next().unwrap())?;
     let rules = parse_rules(lines, &variables, &alphabeth)?;
 
-    let generates_lambda = rules[&initial].contains(&ProductionWithLambda::Lambda);
+    let generates_lambda = rules
+        .get(&initial)
+        .is_some_and(|productions| productions.contains(&ProductionWithLambda::Lambda));
 
     Ok(Glc {
         rules,
@@ -160,15 +162,10 @@ pub fn parse_initial(variables: &[Variable], s: &str) -> Result<Variable, anyhow
         .context("Should start with \"inicial:\"")?
         .trim();
 
-    let mut chars = raw.chars();
-    let (Some(c), None) = (chars.next(), chars.next()) else {
-        bail!("'{raw}' is not a valid single-character Variable.");
-    };
-
-    let variable = Variable::try_from(c)?;
+    let variable = Variable::try_from(raw)?;
 
     if !variables.contains(&variable) {
-        bail!("Initial variable '{c}' is not declared in Variables.")
+        bail!("Initial variable '{raw}' is not declared in Variables.")
     }
 
     Ok(variable)

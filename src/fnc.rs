@@ -46,6 +46,10 @@ pub fn chomsky(mut glc: Glc<Production>) -> Glc<Production> {
         &snapshot(&glc, &new_rules)
     );
 
+    if glc.generates_lambda {
+        new_rules.entry(glc.initial).or_default();
+    }
+
     remove_duplicate_variables(&mut new_rules, &mut glc.initial);
 
     log!(
@@ -54,8 +58,13 @@ pub fn chomsky(mut glc: Glc<Production>) -> Glc<Production> {
     );
 
     glc.rules = new_rules;
-    glc.variables = glc.rules.keys().cloned().collect();
-    glc.variables.sort();
+
+    if glc.rules.is_empty() {
+        glc.variables = vec![glc.initial];
+    } else {
+        glc.variables = glc.rules.keys().cloned().collect();
+        glc.variables.sort();
+    }
 
     log!("Saída final", &glc);
 
@@ -144,6 +153,10 @@ fn remove_duplicate_variables(
         }
 
         for variable in variables {
+            if variable == *initial {
+                continue;
+            }
+
             let mut key = rules[&variable].clone();
             key.sort();
             key.dedup();
