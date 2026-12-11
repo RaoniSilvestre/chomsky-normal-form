@@ -1,4 +1,7 @@
-use crate::grammar::{Glc, Letter, Production, Symbol, Variable};
+use crate::{
+    grammar::{Glc, Letter, Production, Symbol, Variable},
+    logger::log,
+};
 use std::{collections::HashMap, vec};
 
 pub fn chomsky(mut glc: Glc<Production>) -> Glc<Production> {
@@ -23,6 +26,11 @@ pub fn chomsky(mut glc: Glc<Production>) -> Glc<Production> {
         }
     }
 
+    log!(
+        "Após substituição de terminais",
+        &snapshot(&glc, &new_rules)
+    );
+
     for (variable, productions) in std::mem::take(&mut new_rules) {
         for mut production in productions {
             if is_only_variables(&production) && production.len() > 2 {
@@ -33,13 +41,35 @@ pub fn chomsky(mut glc: Glc<Production>) -> Glc<Production> {
         }
     }
 
+    log!(
+        "Após quebra em produções binárias",
+        &snapshot(&glc, &new_rules)
+    );
+
     remove_duplicate_variables(&mut new_rules, &mut glc.initial);
+
+    log!(
+        "Após deduplicação de variáveis",
+        &snapshot(&glc, &new_rules)
+    );
 
     glc.rules = new_rules;
     glc.variables = glc.rules.keys().cloned().collect();
     glc.variables.sort();
 
+    log!("Saída final", &glc);
+
     glc
+}
+
+fn snapshot(glc: &Glc<Production>, rules: &HashMap<Variable, Vec<Production>>) -> Glc<Production> {
+    Glc {
+        initial: glc.initial,
+        variables: glc.variables.clone(),
+        alphabeth: glc.alphabeth.clone(),
+        rules: rules.clone(),
+        generates_lambda: glc.generates_lambda,
+    }
 }
 
 fn split_productions(

@@ -1,12 +1,24 @@
-use crate::grammar::{Glc, Production, ProductionWithLambda, Symbol, Variable};
+use crate::{
+    grammar::{Glc, Production, ProductionWithLambda, Symbol, Variable},
+    logger::log,
+};
 use std::collections::{HashMap, HashSet};
 
 // ============== Simplification ==============
 
 pub fn simplify(glc: Glc<ProductionWithLambda>) -> Glc<Production> {
+    log!("Entrada", &glc);
+
     let glc = eliminate_lambda_productions(glc).unwrap();
+    log!("Após eliminação de produções vazias", &glc);
+
     let glc = eliminate_unit_derivations(glc);
-    remove_useless_productions(glc)
+    log!("Após eliminação de produções unitárias", &glc);
+
+    let glc = remove_useless_productions(glc);
+    log!("Após remoção de símbolos inúteis", &glc);
+
+    glc
 }
 
 // ============== Lambda elimination ==============
