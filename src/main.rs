@@ -1,5 +1,5 @@
 use chomsky::{fnc, logger, parser::parse_glc, simplification::simplify};
-use std::env::args;
+use std::{env::args, fs::File, io::Write};
 
 const ERR_MSG: &str = "Uso: chomsky [--verbose] <arquivo_entrada> <arquivo_saida>";
 
@@ -21,16 +21,24 @@ fn main() -> Result<(), anyhow::Error> {
     }
 
     let entrada = positional.remove(0);
-    let _saida = positional.remove(0);
+    let saida = positional.remove(0);
 
     logger::init(verbose)?;
 
     let glc = parse_glc(entrada)?;
     let glc = simplify(glc);
+
+    if glc.rules.is_empty() && !glc.generates_lambda {
+        eprintln!("A linguagem gerada é vazia.");
+    }
+
     let glc = fnc::chomsky(glc);
 
-    println!("{glc}");
-    println!("==================");
+    let mut file = File::create(&saida)?;
+    file.write_all(glc.to_string().as_bytes())?;
+
+    let glc2 = parse_glc(saida)?;
+    println!("{glc2}");
 
     Ok(())
 }
