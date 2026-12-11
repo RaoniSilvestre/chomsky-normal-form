@@ -1,0 +1,7 @@
+Var = {S, A}
+Alf = {a}
+inicial: S
+Regras: {
+S -> A
+A -> AS
+}

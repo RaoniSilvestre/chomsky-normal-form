@@ -1,0 +1,8 @@
+Var = {S, A, B}
+Alf = {a}
+inicial: S
+Regras: {
+S -> AB | a
+A -> B
+B -> lambda
+}
