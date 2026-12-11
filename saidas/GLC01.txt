@@ -1,0 +1,17 @@
+Var = {A, B, S, S_1, X_9, X_28, X_30, X_31, X_32, X_33, X_34, X_42}
+Alf = {0, 1}
+inicial:   S_1
+Regras: {
+  A -> X_9X_42
+  B -> 0
+  S -> BB | BX_28 | BX_30 | BX_31 | X_9X_33 | X_9X_34
+  S_1 -> BB | BX_28 | BX_30 | BX_31 | X_9X_33 | X_9X_34 | lambda
+  X_9 -> 1
+  X_28 -> AB
+  X_30 -> SX_28
+  X_31 -> SB
+  X_32 -> SX_9
+  X_33 -> BX_32
+  X_34 -> BX_9
+  X_42 -> X_9X_9
+}

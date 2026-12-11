@@ -1,0 +1,11 @@
+Var = {A, B, S, X_1, X_2, X_5}
+Alf = {0, 1}
+inicial:   S
+Regras: {
+  A -> X_2A | 0
+  B -> X_1B | 1
+  S -> AA | AB | AX_5 | BA | X_1B | X_2A | 0 | 1 | lambda
+  X_1 -> 1
+  X_2 -> 0
+  X_5 -> BA
+}

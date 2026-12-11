@@ -1,0 +1,9 @@
+Var = {D, S, X_2, X_7}
+Alf = {x, y}
+inicial:   S
+Regras: {
+  D -> x
+  S -> DX_2 | DX_7 | X_2X_2
+  X_2 -> y
+  X_7 -> DX_2
+}
